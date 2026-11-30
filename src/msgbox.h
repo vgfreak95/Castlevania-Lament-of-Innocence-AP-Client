@@ -45,4 +45,7 @@ int msgbox_game_idle(void);
 /* hook @ 0x4544DC: closes the shared box a door prompt leaves open (msgbox.c) */
 void door_prompt_done_hook(int on);
 
+/* hook @ 0x681210: closes the shared box a bridge lever's message leaves open (msgbox.c) */
+void lever_prompt_done_hook(void);
+
 #endif
