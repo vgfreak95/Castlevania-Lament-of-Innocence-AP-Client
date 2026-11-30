@@ -8,7 +8,8 @@
  * - Everything else (candle/enemy drops, swapped sub-weapon) stays vanilla and is just logged.
  * - Items sent by the AP server arrive in a ring at 0xFE000 (written by the client) and are given
  *   one per frame with a small "Received X from Y" notice at the bottom right (toast.c, no message
- *   box; the pickup sound still plays); the count given is kept in the save.
+ *   box; the pickup sound still plays); the count given is kept in the save. Items we found for
+ *   other players get a yellow "Sent X to Y" notice the same way (queued by the client, sent_tick).
  * Events go to a ring buffer at a fixed EE address, read over PINE by tools/pickup_client.py
  * (PINE only reads/writes memory, so the game can't push messages: we write, the client polls).
  * - Boss rewards (orbs, elemental whips) are AP locations too: game_key BOSS_KEY_BASE + reward index.
@@ -265,8 +266,8 @@ static int find_boss_reward(u8 *obj)
 
 /* ---- pickup side ---- */
 
-/* nonzero while the PC client polls (it bumps AP_STATUS->client_ticks); it then shows its own
- * "Sent X to Y" message, so the game skips its generic one */
+/* nonzero while the PC client polls (it bumps AP_STATUS->client_ticks); it then queues its own
+ * "Sent X to Y" notice (sent_tick), so the game skips its generic message */
 static u32 client_seen_ticks;
 static int client_idle_frames;
 #define CLIENT_TIMEOUT 180       /* frames without a poll before the game shows its own message */
@@ -520,7 +521,37 @@ static void recv_tick(void)
     GamePrintf("[recv] #%d item %02X %s from %s\n", applied, item, name, sender);
     if (gold)
         GamePrintf("[recv] inventory full: $%d instead\n", gold);
-    toast_push(name, sender, gold);    /* toast.c: top-right notice, no message box */
+    toast_push(name, sender, gold, 0); /* toast.c: top-right notice, no message box */
+}
+
+/* Items we found for other players: the client queues them in SENTQ (toast.h); they get a
+ * "Sent X to Y" notice like the received ones, never the message box. */
+static void copy_in(char *dst, volatile const char *src, int n)
+{
+    int i;
+
+    for (i = 0; i < n - 1 && src[i]; i++)
+        dst[i] = src[i];
+    dst[i] = '\0';
+}
+
+static void sent_tick(void)
+{
+    volatile SentQueue *q = SENTQ;
+    volatile SentEntry *e;
+    char item[SENT_ITEM], to[SENT_TO];
+
+    if (q->head - q->tail > SENT_SLOTS) {   /* stale RAM after boot: start over */
+        q->tail = q->head;
+        return;
+    }
+    while (q->tail != q->head && !toast_full()) {
+        e = &q->slot[q->tail % SENT_SLOTS];
+        copy_in(item, e->item, SENT_ITEM);
+        copy_in(to, e->to, SENT_TO);
+        toast_push(item, to, 0, 1);
+        q->tail = q->tail + 1;
+    }
 }
 
 /* ---- goal ---- */
@@ -624,6 +655,7 @@ void frame_end_hook(void)
     stagekeys_frame();       /* before recv_tick: received area keys need their item records */
     torch_checks_tick();
     shop_checks_tick();
+    sent_tick();
     recv_tick();
     msgbox_tick();
 }

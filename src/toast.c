@@ -1,5 +1,5 @@
-/* Received-item notices (toast.h): "Received" in green, then the item name (and
- * " from <sender>" when it fits) in the HUD's white, right-aligned in the
+/* Item notices (toast.h): "Received" in green or "Sent" in yellow, then the item
+ * name (and " from <sender>" / " to <receiver>" when it fits) in the HUD's white, right-aligned in the
  * bottom-right corner (top right when the minimap is there, toast.h). Each line
  * stays TOAST_HOLD frames and fades out over TOAST_FADE; the oldest is on top. Lines are measured once when queued
  * (Text_Measure): a line wider than TOAST_MAX_W drops its sender, and if it is
@@ -24,6 +24,7 @@
 #define TOAST_LAYER 1
 #define TOAST_ALPHA 8 /* text[] index of the alpha's first hex digit */
 #define TOAST_PREFIX "^C40ff4080Received^c "
+#define TOAST_SENT "^Cffff4080Sent^c " /* alpha at TOAST_ALPHA too */
 
 static __attribute__((noinline)) int measure(const char *text, int scale) {
   TextStyle st = {8, 0x80808080, 0, scale, scale, 0};
@@ -35,7 +36,7 @@ static __attribute__((noinline)) int measure(const char *text, int scale) {
 
 int toast_full(void) { return TOAST->count >= TOAST_LINES; }
 
-int toast_push(const char *name, const char *sender, int gold) {
+int toast_push(const char *name, const char *who, int gold, int sent) {
   ToastArea *t = TOAST;
   ToastLine *l;
   int w, scale = TOAST_SCALE;
@@ -46,10 +47,12 @@ int toast_push(const char *name, const char *sender, int gold) {
   if (gold) {
     GameSprintf(l->text, TOAST_PREFIX "%s: no room, $%d", name, gold);
   } else {
-    GameSprintf(l->text, TOAST_PREFIX "%s from %s", name, sender);
+    GameSprintf(l->text,
+                sent ? TOAST_SENT "%s to %s" : TOAST_PREFIX "%s from %s", name,
+                who);
     if (measure(l->text, scale) > TOAST_MAX_W)
-      GameSprintf(l->text, TOAST_PREFIX "%s",
-                  name); /* too long: drop the sender */
+      GameSprintf(l->text, sent ? TOAST_SENT "%s" : TOAST_PREFIX "%s",
+                  name); /* too long: drop the player */
   }
   w = measure(l->text, scale);
   if (w > TOAST_MAX_W) {

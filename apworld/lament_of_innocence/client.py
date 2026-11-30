@@ -51,9 +51,9 @@ class LoICommandProcessor(ClientCommandProcessor):
         return True
 
     def _cmd_popups(self) -> bool:
-        """Toggle the in-game "Sent X to Y" popups."""
+        """Toggle the in-game "Sent X to Y" notices."""
         self.ctx.popups = not self.ctx.popups
-        self.output(f"Sent-item popups {'on' if self.ctx.popups else 'off'}")
+        self.output(f"Sent-item notices {'on' if self.ctx.popups else 'off'}")
         return True
 
     def _cmd_deathlink(self) -> bool:
@@ -117,7 +117,7 @@ class LoIContext(CommonContext):
         self.ap_to_game_item: Dict[int, int] = {rec["ap_id"]: rec["game_id"] for rec in ITEMS}
         self.unknown_keys: Set[int] = set()
         self.goal_sent = False
-        self.pending_popups: List[str] = []
+        self.pending_popups: List[Tuple[str, str]] = []   # (item name, receiver name)
         self.last_deaths: Optional[int] = None   # game's death counter last seen; None = re-read
         self.pending_kills = 0                   # received DeathLinks not yet passed to the game
         # ((slot torch count, checked torch ap_ids), torch table) last built
@@ -292,7 +292,7 @@ class LoIContext(CommonContext):
         return list(zip(resolve_progressive(ids), senders))
 
     def _queue_sent_popup(self, args: dict) -> None:
-        """Popup for an item we found for someone else ("Sent X to Y")."""
+        """Notice for an item we found for someone else ("Sent X to Y", with the received ones)."""
         if args.get("type") != "ItemSend" or self.slot is None:
             return
         item = args.get("item")
@@ -305,7 +305,7 @@ class LoIContext(CommonContext):
             return
         receiver_name = self.player_names.get(receiver, f"Player {receiver}")
         item_name = self.item_names.lookup_in_slot(item.item, receiver)
-        self.pending_popups.append(f"^C80ff8080Sent^c\n{item_name}\nto {receiver_name}")
+        self.pending_popups.append((item_name, receiver_name))
 
     def goal_reached(self, goal_bits: int) -> bool:
         option = self.slot_data.get("goal", GOAL_OPTION_WALTER)
@@ -368,7 +368,7 @@ async def game_tick(ctx: LoIContext, game: LoIInterface) -> None:
         await deathlink_tick(ctx, game, status)
 
     while ctx.pending_popups:
-        if not await asyncio.to_thread(game.post_message, ctx.pending_popups[0]):
+        if not await asyncio.to_thread(game.post_sent, *ctx.pending_popups[0]):
             break                      # queue full; try again next poll
         ctx.pending_popups.pop(0)
 

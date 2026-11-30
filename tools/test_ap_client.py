@@ -87,6 +87,7 @@ class FakeGame:
         self.applied = 0           # RECV_APPLIED, the counter in the save
         self.given = []            # items given, in order
         self.shown = []            # message box texts shown
+        self.sent = []             # (item, receiver) "Sent" notices shown
         self.boot()
 
     def u32(self, addr, value=None):
@@ -131,6 +132,14 @@ class FakeGame:
                 off = gi.MSGQ + 8 + (tail % 8) * 128
                 self.shown.append(bytes(self.ram[off:off + 128]).split(b"\0")[0].decode("cp932"))
                 self.u32(gi.MSGQ + 4, tail + 1)
+            head, tail = self.u32(gi.SENTQ), self.u32(gi.SENTQ + 4)
+            if head != tail:           # pickup.c sent_tick: becomes a "Sent" notice
+                off = gi.SENTQ + 8 + (tail % gi.SENT_SLOTS) * gi.SENT_ENTRY_SIZE
+                raw = bytes(self.ram[off:off + gi.SENT_ENTRY_SIZE])
+                item = raw[:gi.SENT_ITEM].split(b"\0")[0].decode("cp932")
+                to = raw[gi.SENT_ITEM:].split(b"\0")[0].decode("cp932")
+                self.sent.append((item, to))
+                self.u32(gi.SENTQ + 4, tail + 1)
 
     def snapshot(self):
         return bytearray(self.ram), self.applied, list(self.given)
@@ -459,6 +468,21 @@ class StatusAndMessageTests(unittest.TestCase):
         self.assertTrue(iface.post_message("x" * 300))
         game.run(1)
         self.assertEqual(len(game.shown[-1]), gi.MSGQ_TEXT - 1)
+
+    def test_sent_notices(self):
+        game, _, iface, _ = make_session()
+        for i in range(6):
+            ok = iface.post_sent(f"Item {i}", "Bob")
+            self.assertEqual(ok, i < gi.SENT_SLOTS)
+        game.run(10)
+        self.assertEqual(game.sent, [(f"Item {i}", "Bob") for i in range(gi.SENT_SLOTS)])
+        self.assertEqual(game.shown, [])           # never the message box
+        self.assertTrue(iface.post_sent("^Cff0000ffx" + "y" * 100, ""))
+        game.run(1)
+        item, to = game.sent[-1]
+        self.assertNotIn("^", item)                # no colour codes from item names
+        self.assertEqual(len(item), gi.SENT_ITEM - 1)
+        self.assertEqual(to, "someone")
 
 
 class LocScanTests(unittest.TestCase):
