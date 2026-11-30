@@ -44,6 +44,7 @@ hooks = [
     { site = 0x005761F4, original = 0x0C112BAC, function = "boss_spawn_stub" },    # jal ItemObj_Spawn in BossReward_Update
     { site = 0x0043A958, original = 0x0C10FC9C, function = "ending_hook" },        # jal Ending_Update in GameStateManager (state 0xD)
     { site = 0x004544DC, original = 0x0C10E19C, function = "door_prompt_done_hook" }, # jal World_SetFreezeBit(0) when a door prompt is answered: close the box it leaves open
+    { site = 0x00681210, original = 0x0C10E24E, function = "lever_prompt_done_hook" }, # jal World_Unfreeze when a bridge lever's message is confirmed: close the box it leaves open
     { site = 0x0046F418, original = 0x0C11BD20, function = "skill_check_stub" },   # jal Skill_CheckConditions in the skill unlock loop (src/skills.c)
     { site = 0x00460714, original = 0x0C11908E, function = "knock_hook" },         # jal PlayerHitCheck in the player update (src/traps.c, Knockback Trap)
 ]

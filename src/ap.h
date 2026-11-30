@@ -35,7 +35,7 @@ typedef struct {
 
 #define AP_STATUS ((volatile ApStatus *)0x000FCF00)
 #define AP_STATUS_MAGIC     0x54535041   /* "APST" */
-#define AP_PROTOCOL_VERSION 8   /* 7: torch table (torches.h); 8: shop table (apshop.h) */
+#define AP_PROTOCOL_VERSION 9   /* 7: torch table (torches.h); 8: shop table (apshop.h); 9: sent queue (toast.h) */
 #define AP_SCAN_ACTIVE      0x4E414353   /* "SCAN" */
 
 #define GOAL_WALTER 0x1     /* Walter beaten: went from his room straight into Death's */

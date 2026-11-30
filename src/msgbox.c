@@ -106,3 +106,17 @@ void door_prompt_done_hook(int on)
         MsgBox_Close(box);
     World_SetFreezeBit(on);
 }
+
+/* Bridge levers (actor 0x681288, two variants: room 0x2B and the other bridge) spawn a task
+ * (0x681108) that shows the lever's message (text 0x355 / 0x359) and, once confirmed (state 3),
+ * only calls World_Unfreeze and World_SetPausedBit(0): like the door prompts it never calls
+ * MsgBox_Close, so the box's open flag stayed set and popups, received items and the minimap
+ * stopped. Replaces that "jal World_Unfreeze" @ 0x681210: close the box, then unfreeze. */
+void lever_prompt_done_hook(void)
+{
+    u8 *box = MsgBox_Get();
+
+    if (box && *(volatile int *)(box + MSGBOX_OPEN_FLAG))
+        MsgBox_Close(box);
+    World_Unfreeze();
+}

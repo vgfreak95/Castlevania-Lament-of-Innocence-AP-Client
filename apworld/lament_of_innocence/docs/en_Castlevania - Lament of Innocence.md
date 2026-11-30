@@ -171,8 +171,9 @@ bosses defeated, the Dragon Crest and the Vampire Killer.
 
 ## What does another world's item look like in this game?
 
-The pickup still looks like its vanilla item. Picking it up shows a message box with what was sent
-and to whom.
+The pickup still looks like its vanilla item. Picking it up shows a small yellow "Sent ..." line with what was
+sent and to whom, next to the "Received ..." lines (bottom-right corner, top right when the
+minimap is there).
 
 ## Archipelago Menu and Minimap
 

@@ -66,16 +66,16 @@ In the Archipelago Launcher, use **Generate Template Options** or **Options Crea
 3. Connect to the server: `/connect address:port`.
 4. Start a **new game**.
 
-When you pick up a location's item or beat a boss, the check is sent. A message box shows what
-you found and who it belongs to. Items other players send you arrive in game with a small
-"Received ..." line in the bottom-right corner (top right when the minimap is in the bottom-right corner).
+When you pick up a location's item or beat a boss, the check is sent. A small yellow "Sent ..." line shows
+what you found and who it belongs to. Items other players send you arrive in game with a small
+green "Received ..." line in the bottom-right corner (top right when the minimap is in the bottom-right corner).
 
 Extra commands in the client:
 
 | Command       | What it does                                                        |
 |---------------|---------------------------------------------------------------------|
 | `/pcsx2`      | Shows whether the client is connected to PCSX2 and the game.        |
-| `/popups`     | Turns the in-game "sent item" popups on or off.                     |
+| `/popups`     | Turns the in-game "Sent ..." notices on or off.                      |
 | `/slot 28011` | Changes the PINE slot, if you set PCSX2 to use a different one.     |
 | `/socket <path>` | Linux/macOS: use this PINE socket (`/socket auto` = find it).    |
 | `/map`        | Opens the 3D map tracker in your browser (see below).               |

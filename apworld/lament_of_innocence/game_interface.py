@@ -3,7 +3,9 @@ patch (src/pickup.c, src/msgbox.h, src/ap.h), spoken over PINE.
 
 - Event mailbox @ 0xFC000: the game reports location checks (EV_LOCATION, location = game_key).
 - Status block @ 0xFCF00: protocol version, goal bits, location-scan flag, client heartbeat.
-- Message queue @ 0xFD000: the client may post popups ("Sent X to Y").
+- Message queue @ 0xFD000: popups in the game's message box (no longer used for sent items).
+- Sent queue @ 0xFDA40: items we found for other players; the game shows each as a yellow
+  "Sent X to Y" notice with the received-item ones.
 - Receive ring @ 0xFE000: the client writes the server's items; the game gives them in order and
   keeps how many it has given (`applied`) in the save.
 - Torch table @ 0xC0000 (src/torches.h, Torch Sanity): the client lists the slot's torch
@@ -41,7 +43,7 @@ STATUS = 0x000FCF00
 # area_locks (client), skill_vanilla (client), qol (client)
 STATUS_STRUCT = struct.Struct("<11I")
 STATUS_MAGIC = 0x54535041           # "APST"
-PROTOCOL_VERSION = 8                # 7: torch table; 8: shop table
+PROTOCOL_VERSION = 9                # 7: torch table; 8: shop table; 9: sent queue
 STATUS_CLIENT_TICKS = STATUS + 16
 STATUS_KILL_REQ = STATUS + 28
 STATUS_AREA_LOCKS = STATUS + 32     # bit i = area i (items.py AREA_KEYS) needs its key
@@ -85,6 +87,14 @@ MSGQ = 0x000FD000
 MSGQ_SLOTS = 8
 MSGQ_TEXT = 128
 MSGQ_HEADER = struct.Struct("<2I")   # head, tail
+
+# ---- sent-item queue (toast.h) ----
+SENTQ = 0x000FDA40
+SENT_SLOTS = 4
+SENT_ITEM = 64                       # bytes, NUL included
+SENT_TO = 40
+SENT_HEADER = struct.Struct("<2I")   # head (client), tail (game)
+SENT_ENTRY_SIZE = SENT_ITEM + SENT_TO
 
 # ---- receive ring (pickup.c) ----
 RECVQ = 0x000FE000
@@ -339,7 +349,7 @@ class LoIInterface:
             self.mem.write32(STATUS_QOL, mask)
 
     def heartbeat(self) -> None:
-        """Tells the game a client is polling: it then leaves the "Sent ..." popups to us."""
+        """Tells the game a client is polling: it then leaves the "Sent ..." notices to us."""
         self.ticks = (self.ticks + 1) & 0xFFFFFFFF or 1
         self.mem.write32(STATUS_CLIENT_TICKS, self.ticks)
 
@@ -592,6 +602,19 @@ class LoIInterface:
         data = encode_text(text, MSGQ_TEXT - 1) + b"\0"
         self.mem.write(MSGQ + MSGQ_HEADER.size + (head % MSGQ_SLOTS) * MSGQ_TEXT, data)
         self.mem.write32(MSGQ, (head + 1) & 0xFFFFFFFF)   # last: the box shows complete messages
+        return True
+
+    def post_sent(self, item: str, receiver: str) -> bool:
+        """Queue a "Sent <item> to <receiver>" notice. False if the queue is full."""
+        head, tail = SENT_HEADER.unpack(self.mem.read(SENTQ, SENT_HEADER.size))
+        if (head - tail) & 0xFFFFFFFF >= SENT_SLOTS:
+            return False
+        item = _shop_clean(item) or "Unknown item"
+        receiver = _shop_clean(receiver) or "someone"
+        data = (encode_text(item, SENT_ITEM - 1).ljust(SENT_ITEM, b"\0")
+                + encode_text(receiver, SENT_TO - 1).ljust(SENT_TO, b"\0"))
+        self.mem.write(SENTQ + SENT_HEADER.size + (head % SENT_SLOTS) * SENT_ENTRY_SIZE, data)
+        self.mem.write32(SENTQ, (head + 1) & 0xFFFFFFFF)  # last: the game reads complete entries
         return True
 
 
